@@ -13,7 +13,13 @@ components:
       type: object
       description: >
         Properties in a request, where each property has either a single value or an array of
-        values
+        values. When schema validation is enabled, each value of a property in the schema is
+        converted to the property's datatype, and a value that can't be converted is rejected.
+        A datatype JSON can't express (like a date, time, duration, or URI) is given as a string
+        in its XACML form, such as "1980-02-29" for a date. A string may also be given for a
+        number or boolean (such as "42" or "true"), and a number or boolean for a string. A
+        number with a fraction isn't an integer. A property that isn't in the schema keeps the
+        type it was given.
       additionalProperties:
         oneOf:
           - $ref: '#/components/schemas/PropertyValue'
@@ -23,10 +29,16 @@ components:
 
     PropertyValuesMap:
       type: object
-      description: Properties where each value is an array of values
+      description: >
+        Properties where each value is an array of values. Each value is returned with the type
+        it had when it was written, which is the property's datatype for a property in the
+        schema. A boolean, number, or string is returned as that JSON type, and any other datatype
+        (like a date) is returned as a string in the same form it's given in a request. A value
+        written before property types were kept is returned as a string.
       additionalProperties:
         type: array
-        items: {}
+        items:
+          $ref: '#/components/schemas/PropertyValue'
 
     Relationship:
       type: object

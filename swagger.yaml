@@ -817,6 +817,26 @@ paths:
       tags:
         - entity
       summary: Creates or updates the service schema
+      description: >
+        Every datatype in the schema, for properties and for enumerations, must be the identifier
+        of a standard XACML datatype (for instance, `http://www.w3.org/2001/XMLSchema#integer`),
+        and a property with no datatype is a string. Every value of an enumeration must be valid
+        for the enumeration's datatype.
+
+
+        Property names are matched without regard to case or surrounding whitespace, as they are
+        in context, so within an element no two properties can have the same name in this way.
+        A property name also has one datatype across the whole schema, so a property that's in
+        more than one element must have the same datatype in each. A property whose datatype is
+        an enumeration has the datatype of the enumeration's values, so properties with the same
+        name can use different enumerations that have the same datatype.
+
+
+        When a schema is already provisioned, an update can add or remove elements and properties,
+        but it can't change the datatype of any property that's still in the schema, because the
+        values already in context have that datatype. The exception is a property whose current
+        datatype isn't a standard XACML datatype (which a schema provisioned by an earlier version
+        may have), which can be changed to any datatype.
       operationId: upsertSchema
       requestBody:
         description: >
@@ -830,9 +850,16 @@ paths:
         '200':
           description: OK
         '400':
-          description: The schema was invalid, or the content type was missing or unsupported
+          description: >
+            The schema was invalid (including an unsupported datatype, an enumeration value that
+            isn't valid for its datatype, or a property name with more than one datatype), or the
+            content type was missing or unsupported
         '409':
-          $ref: '#/components/responses/EntityConflict'
+          description: >
+            The update would change the datatype of a property in the current schema, so retrying
+            the same update won't succeed, or the change conflicted with
+            the current entity state, so it had no effect and may be retried after checking the
+            current state. In either case the schema was not changed.
         '500':
           description: There was some internal failure to accept the schema
         '503':
@@ -1103,7 +1130,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The group was missing or the input was invalid
+          description: >
+            The group was missing or the input was invalid, including context that doesn't match
+            the schema (such as a property value that isn't valid for the property's datatype)
         '500':
           description: There was an internal error creating or updating the group
 
@@ -1161,7 +1190,9 @@ paths:
       tags:
         - subject
       summary: Creates or updates a member of the given group
-      description: Each property may be either a single value or an array of values.
+      description: >
+        The group must already exist. Each property may be either a single value or an array of
+        values. The response is the member as it was written.
       operationId: createOrUpdateMember
       requestBody:
         description: Member content
@@ -1177,8 +1208,20 @@ paths:
       responses:
         '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: './subject_schema.yaml#/components/schemas/MemberDetails'
+              example:
+                groupName: Providers
+                name: HealthOrg
+                properties:
+                  pediatrics:
+                    - true
         '400':
-          description: The group was missing or the input was invalid
+          description: >
+            The group was missing or the input was invalid, including context that doesn't match
+            the schema (such as a property value that isn't valid for the property's datatype)
         '404':
           description: The named group was unknown
         '500':
@@ -1253,7 +1296,7 @@ paths:
       summary: Provisions a new subject, or updates an existing subject
       description: >
         Each property of the subject and its relationships may be either a single value or an
-        array of values. Any key other than those in the schema is rejected.
+        array of values. A request with any field other than those of a Subject is rejected.
       operationId: createOrUpdateSubject
       requestBody:
         description: Subject definition to create or update
@@ -1277,7 +1320,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The subject was missing or the input was invalid
+          description: >
+            The subject was missing or the input was invalid, including context that doesn't match
+            the schema (such as a property value that isn't valid for the property's datatype)
         '404':
           description: A policy named for a relationship was unknown
         '500':
@@ -1420,7 +1465,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The subject was missing or the input was invalid
+          description: >
+            The subject was missing or the input was invalid, including context that doesn't match
+            the schema (such as a property value that isn't valid for the property's datatype)
         '404':
           description: The policy named for the relationship was unknown
         '500':
