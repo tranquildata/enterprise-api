@@ -8,6 +8,9 @@ components:
     PolicyJSONContent:
       type: object
 
+    PolicyYAMLContent:
+      type: string
+
     EncodedContent:
       type: string
       format: byte
@@ -22,6 +25,10 @@ components:
           type: integer
         contentType:
           type: string
+          description: >
+            The media type of the policy, such as `application/xacml+xml` or
+            `application/acal+json`, as it was provisioned (policies provisioned with the deprecated
+            `application/xml+xacml` and `application/json+xacml` keep those content types)
         content:
           $ref: '#/components/schemas/EncodedContent'
       required:

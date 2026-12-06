@@ -22,6 +22,14 @@ info:
     be retried: a `409` or `503` response means the change had no effect, while a `504`
     response means the change may still be committed, so the current state should be checked
     before retrying.
+
+
+    A change to entity state requires a `Content-Type` header. As for any HTTP request, its media
+    type is matched without regard to case, and it may have parameters, which are ignored except
+    for `charset`, which must be `utf-8` if it's given. The content type of an entity is stored
+    as its media type alone, in lower case. A request whose content type is missing, malformed,
+    or unsupported is rejected with a `415` response, while a request whose content is invalid
+    for its content type is rejected with a `400` response.
   version: 1.1.0
   license:
     name: "Apache 2.0"
@@ -311,9 +319,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: >
-            The model was invalid, a model with the same name already exists, or the content type
-            was missing or unsupported
+          description: The model was invalid, or a model with the same name already exists
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           $ref: '#/components/responses/EntityConflict'
         '500':
@@ -340,7 +348,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The model was invalid, or the content type was missing or unsupported
+          description: The model was invalid
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           $ref: '#/components/responses/EntityConflict'
         '500':
@@ -408,7 +418,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The resolver group was invalid, or the content type was missing or unsupported
+          description: The resolver group was invalid
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           $ref: '#/components/responses/EntityConflict'
         '500':
@@ -699,10 +711,13 @@ paths:
               example:
                 - name: urn:tranquildata:policy:bootstrap
                   entityVersion: 1
-                  contentType: application/xml+xacml
+                  contentType: application/xacml+xml
                 - name: ThirdPartyConsent
                   entityVersion: 2
-                  contentType: application/json+xacml
+                  contentType: application/xacml+json
+                - name: urn:example:policy:records
+                  entityVersion: 1
+                  contentType: application/acal+yaml
         '400':
           description: The policy name was not a valid URI, the checkpoint or entity version was not a number, includeContent was not a boolean, an entity version was given without a named policy, or both an entity version and checkpoint were given
         '404':
@@ -716,22 +731,57 @@ paths:
       requestBody:
         description: >
           A valid Tranquil Data policy encoded according to the content type, which is named by
-          its content. The content type is required.
+          its content. The content type is required, and is one of:
+
+
+          - `application/xacml+xml`: an XACML 3.0 Policy or PolicySet in XML
+
+          - `application/xacml+json`: an XACML 3.0 PolicySet in the Tranquil Data JSON encoding
+
+          - `application/acal+json`: an ACAL 1.0 Policy in JACAL (JSON)
+
+          - `application/acal+yaml`: an ACAL 1.0 Policy in YACAL (YAML)
+
+          - `application/acal+xml`: an ACAL 1.0 Policy in XACML 4.0 (XML)
+
+
+          The content must be in the encoding that its content type names. The original content
+          types `application/xml+xacml` and `application/json+xacml` are deprecated, but are still
+          accepted for XACML 3.0 policies in either encoding. An ACAL policy may use the predefined
+          ACAL short identifiers and the Tranquil Data short identifiers, and policies may
+          reference each other whatever their content types.
         required: true
         content:
-          application/json+xacml:
+          application/xacml+xml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
+          application/xacml+json:
             schema:
               $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
+          application/acal+json:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
+          application/acal+yaml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyYAMLContent'
+          application/acal+xml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
           application/xml+xacml:
             schema:
               $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
+          application/json+xacml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
       responses:
         '200':
           description: OK
         '400':
           description: >
-            The policy was invalid, a policy with the same name already exists, or the content
-            type was missing, unsupported, or did not match the policy
+            The policy was invalid, a policy with the same name already exists, or the policy was
+            not in the encoding that its content type names
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           $ref: '#/components/responses/EntityConflict'
         '500':
@@ -749,20 +799,55 @@ paths:
       requestBody:
         description: >
           A valid Tranquil Data policy encoded according to the content type, which is named by
-          its content. The content type is required.
+          its content. The content type is required, and is one of:
+
+
+          - `application/xacml+xml`: an XACML 3.0 Policy or PolicySet in XML
+
+          - `application/xacml+json`: an XACML 3.0 PolicySet in the Tranquil Data JSON encoding
+
+          - `application/acal+json`: an ACAL 1.0 Policy in JACAL (JSON)
+
+          - `application/acal+yaml`: an ACAL 1.0 Policy in YACAL (YAML)
+
+          - `application/acal+xml`: an ACAL 1.0 Policy in XACML 4.0 (XML)
+
+
+          The content must be in the encoding that its content type names. The original content
+          types `application/xml+xacml` and `application/json+xacml` are deprecated, but are still
+          accepted for XACML 3.0 policies in either encoding. An ACAL policy may use the predefined
+          ACAL short identifiers and the Tranquil Data short identifiers, and policies may
+          reference each other whatever their content types.
         required: true
         content:
-          application/json+xacml:
+          application/xacml+xml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
+          application/xacml+json:
             schema:
               $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
+          application/acal+json:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
+          application/acal+yaml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyYAMLContent'
+          application/acal+xml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
           application/xml+xacml:
             schema:
               $ref: './entity_schema.yaml#/components/schemas/PolicyXMLContent'
+          application/json+xacml:
+            schema:
+              $ref: './entity_schema.yaml#/components/schemas/PolicyJSONContent'
       responses:
         '200':
           description: OK
         '400':
-          description: The policy was invalid, or the content type was missing, unsupported, or did not match the policy
+          description: The policy was invalid, or was not in the encoding that its content type names
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           $ref: '#/components/responses/EntityConflict'
         '500':
@@ -852,8 +937,9 @@ paths:
         '400':
           description: >
             The schema was invalid (including an unsupported datatype, an enumeration value that
-            isn't valid for its datatype, or a property name with more than one datatype), or the
-            content type was missing or unsupported
+            isn't valid for its datatype, or a property name with more than one datatype)
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '409':
           description: >
             The update would change the datatype of a property in the current schema, so retrying
@@ -1763,6 +1849,11 @@ paths:
 components:
 
   responses:
+
+    UnsupportedMediaType:
+      description: >
+        The content type was missing, malformed, or unsupported, or its charset was not utf-8,
+        so the request had no effect.
 
     EntityConflict:
       description: >
