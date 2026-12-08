@@ -61,10 +61,37 @@ components:
       items:
         $ref: '#/components/schemas/ModelDetails'
 
-    PropertyMap:
+    PeerPropertyMap:
       type: object
+      description: >
+        A peer's properties in a request, where each property has either a single value or an
+        array of values. Each value keeps the JSON type it's given: a string, a boolean, or a
+        number, which is an integer if it has no fractional part and a double otherwise. A
+        property's name is kept as it's given, and a property given an empty array is left out.
+
+
+        Until every peer in the service runs a version that supports multi-valued peer
+        properties, each property must have a single string value, and any other value is
+        rejected with a `400` response that says every peer must be upgraded.
       additionalProperties:
-        type: string
+        oneOf:
+          - $ref: './subject_schema.yaml#/components/schemas/PropertyValue'
+          - type: array
+            items:
+              $ref: './subject_schema.yaml#/components/schemas/PropertyValue'
+
+    PeerPropertyValues:
+      type: object
+      description: >
+        A peer's properties, where a property with a single value is that value, and a property
+        with more than one value is an array of its values. Each value is returned with the JSON
+        type it was given, and a value written before peer properties were typed is a string.
+      additionalProperties:
+        oneOf:
+          - $ref: './subject_schema.yaml#/components/schemas/PropertyValue'
+          - type: array
+            items:
+              $ref: './subject_schema.yaml#/components/schemas/PropertyValue'
 
     PeerDetails:
       type: object
@@ -83,7 +110,7 @@ components:
           description: Present only if details were requested
         properties:
           allOf:
-            - $ref: '#/components/schemas/PropertyMap'
+            - $ref: '#/components/schemas/PeerPropertyValues'
           description: Present only if details were requested
       required:
         - identifier
