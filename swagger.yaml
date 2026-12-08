@@ -519,6 +519,7 @@ paths:
                   policyName: AllPolicy
                   properties:
                     country: US
+                    allowed-countries: [US, CA]
         '400':
           description: The peer identifier, checkpoint, or entity version was not a number, the peer identifier was zero, includeDetails was not a boolean, an entity version was given without an identified peer, or both an entity version and checkpoint were given
         '404':
@@ -606,15 +607,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: './entity_schema.yaml#/components/schemas/PropertyMap'
+              $ref: './entity_schema.yaml#/components/schemas/PeerPropertyMap'
             example:
               role: reporting
               country: DE
+              allowed-countries: [DE, FR]
       responses:
         '200':
           description: OK
         '400':
-          description: The peer identifier was missing or not a number, or the properties were not a JSON object of string values
+          description: >
+            The peer identifier was missing or not a number, the properties were not a JSON
+            object whose values are each a string, number, boolean, or an array of them, or a
+            property had a value other than a single string before every peer was upgraded to a
+            version that supports multi-valued peer properties
         '404':
           description: The identified peer or the named policy was unknown, or the peer was removed
         '409':
