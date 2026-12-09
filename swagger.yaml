@@ -1611,15 +1611,13 @@ paths:
     get:
       tags:
         - computed
-      summary: Returns a computed query for the given variables and assertions.
+      summary: Returns a computed query for a single variable.
       description: >
-        When a peer is run using the `consume` command it will read the contents of the change data capture stream and write
-        an indexed data-set into a SQL database. This API call returns efficient queries over that SQL schema that are "computed"
-        based on the domain's policy to return only the data valid for a given set of constraints. A constraint might be a
-        specific purpose, a geographic region, a named contract, etc. The query provided is known to return identifiers for
-        the records that would satisfy record-based policy evaluation. The `GET` form is provided as a purposefully simple
-        interface that takes a single variable for common, one-off use. The body of the response will contain either the full,
-        computed SQL query or an explanation of any error.
+        Deprecated, use `PUT /computed`, which takes any number of constraints, each with its category, and checks
+        them against the domain's model. This form takes a single variable, with no category, and checks nothing
+        else. The body of the response will contain either the full, computed SQL query or an explanation of any
+        error.
+      deprecated: true
       operationId: getComputedQuery
       parameters:
         - in: query
@@ -1649,6 +1647,64 @@ paths:
                 type: string
         '400':
           description: A required query parameter was missing or the requested Domain was unknown
+        '500':
+          description: An internal error resulted in a failure to compute the query
+
+    put:
+      tags:
+        - computed
+      summary: Returns a computed query for the given constraints.
+      description: >
+        When a peer is run using the `consume` command it will read the contents of the change data capture stream and write
+        an indexed data-set into a SQL database. This API call returns efficient queries over that SQL schema that are "computed"
+        based on the domain's policy to return only the data valid for a given set of constraints. A constraint might be a
+        specific purpose, a geographic region, a named contract, etc. The query provided is known to return identifiers for
+        the records that would satisfy record-based policy evaluation. The constraints are those that the Agent Hub's query
+        APIs take, and they're checked the same way: each must be on a variable that the domain's policies read, and every
+        assertion that the domain's model marks as required, and that the policies read, must have a constraint. The
+        `subject` assertion names the query subject, as it does in evaluation, so a constraint on it binds the query
+        subject's name. A variable that the policies read and that has no constraint selects the records that some
+        value of it, absent included, would permit; where the query can't select exactly those, the request is
+        rejected. The body of the response will contain either the full, computed SQL query or an explanation of any
+        error.
+      operationId: putComputedQuery
+      parameters:
+        - in: query
+          name: domain
+          schema:
+            type: string
+          required: true
+          description: The name of the domain where the query should be formed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              minItems: 1
+              items:
+                $ref: './computed_schema.yaml#/components/schemas/Constraint'
+            example:
+              - name: subject
+                value: u1
+              - name: team
+                category: urn:tranquildata:category:metadata
+                value: T
+      responses:
+        '200':
+          description: >
+            The computed SQL query, or an empty body when the constraints can select no records, so there is no query
+            to run
+          content:
+            text/plain:
+              schema:
+                type: string
+        '400':
+          description: >
+            The domain parameter was missing, the domain was unknown, or the constraints were invalid: a field that a
+            constraint doesn't have, no constraints, a variable that the policies don't read, a datatype or required
+            value that disagrees with the variable, a required assertion with no constraint, or a variable with no
+            constraint that the query can't leave unbound, such as one the policies read with a regular expression
         '500':
           description: An internal error resulted in a failure to compute the query
 

@@ -1,0 +1,48 @@
+components:
+
+  schemas:
+
+    Constraint:
+      type: object
+      description: >
+        A value for one of the variables that a domain's policies read, which constrains a Computed Query to the
+        records valid for that value. The Agent Hub's query APIs take the same constraints, and its constraints
+        listing (`GET /constraints`) describes each variable with the same fields, so a listed entry can be sent
+        back as a constraint by adding its `value`. Any other field is rejected.
+      properties:
+        name:
+          type: string
+          description: >
+            The variable's name, as the policies read it. A named attribute, such as an assertion, may be given
+            with or without its `property:` prefix, so `team` and `property:team` are the same variable. A
+            subject's property is given as its subject query, such as `property:name`.
+        category:
+          type: string
+          description: >
+            The variable's category, such as `urn:tranquildata:category:metadata`. It may be left out when the
+            name alone identifies the variable.
+        obligation:
+          type: boolean
+          description: True for the value of an obligation, rather than of an attribute
+          default: false
+        value:
+          type: string
+          description: The value the variable is constrained to
+        datatype:
+          type: string
+          description: >
+            As in the constraints listing. If given, it must be the variable's datatype.
+        description:
+          type: string
+          description: As in the constraints listing, and ignored
+        required:
+          type: boolean
+          description: >
+            As in the constraints listing. If given, it must say whether the domain's model requires the variable.
+      required:
+        - name
+        - value
+      example:
+        name: team
+        category: urn:tranquildata:category:metadata
+        value: T
