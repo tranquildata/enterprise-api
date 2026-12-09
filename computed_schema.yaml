@@ -26,8 +26,16 @@ components:
           description: True for the value of an obligation, rather than of an attribute
           default: false
         value:
-          type: string
-          description: The value the variable is constrained to
+          description: >
+            The value the variable is constrained to, or a list of values, any of which it may have. Only a
+            property of the record or a subject, or an obligation, may have a list: an assertion, and the query
+            subject, have one value for the whole evaluation.
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+              minItems: 1
         datatype:
           type: string
           description: >
