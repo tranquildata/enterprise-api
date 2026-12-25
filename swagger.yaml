@@ -207,6 +207,9 @@ paths:
       tags:
         - entity
       summary: Creates or updates the named domain, associating it with the named policy and (optionally) model
+      description: >
+        Each request gives the whole of the domain's new version, so an update without a
+        `modelName` gives the domain no model, even if its current version has one.
       operationId: updateDomain
       parameters:
         - in: query
@@ -226,7 +229,7 @@ paths:
           schema:
             type: string
           required: false
-          description: The optional name of a model for the domain to use
+          description: The optional name of a model for the domain to use (without one, the domain has no model)
       responses:
         '200':
           description: OK
@@ -309,7 +312,9 @@ paths:
       operationId: addModel
       requestBody:
         description: >
-          A valid Tranquil Data model, which is named by its content.
+          A valid Tranquil Data model, which is named by its content. A model with any field
+          that isn't defined for a model is rejected, as is one whose `encodingVersion` is
+          neither omitted (version 0) nor a version 1 (such as `1.0.0`).
         required: true
         content:
           application/json:
@@ -338,7 +343,9 @@ paths:
       operationId: upsertModel
       requestBody:
         description: >
-          A valid Tranquil Data model, which is named by its content.
+          A valid Tranquil Data model, which is named by its content. A model with any field
+          that isn't defined for a model is rejected, as is one whose `encodingVersion` is
+          neither omitted (version 0) nor a version 1 (such as `1.0.0`).
         required: true
         content:
           application/json:
@@ -408,7 +415,9 @@ paths:
       operationId: upsertResolverGroup
       requestBody:
         description: >
-          A valid resolver group, which is named by its content.
+          A valid resolver group, which is named by its content. A resolver group with any field
+          that isn't defined for a resolver group is rejected, as is one whose `encodingVersion`
+          isn't a version 1 (such as `1.0.0`).
         required: true
         content:
           application/json:
@@ -533,7 +542,8 @@ paths:
         Each peer must have its own key pair. A certificate is refused if its public key is
         already used by any peer, including a peer that has been removed. The response
         identifies the new peer, and the peer that handled the request, which the new peer
-        may use to enter the service.
+        may use to enter the service. The Content-Type must be `text/plain` or
+        `application/x-pem-file` (`application/plain` is also accepted, for older clients).
       operationId: addPeer
       requestBody:
         description: A PEM-encoded x.509 Public Key Certificate
@@ -547,6 +557,9 @@ paths:
               MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
               ...
               -----END CERTIFICATE-----
+          application/x-pem-file:
+            schema:
+              type: string
       responses:
         '200':
           description: OK
@@ -570,6 +583,8 @@ paths:
           description: >
             The certificate's public key is already used by an existing or removed peer, or the
             change conflicted with the current entity state, so it had no effect
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: There was some internal failure to provision the peer
         '503':
@@ -585,7 +600,7 @@ paths:
         A peer always has a policy, so if no policy name is given the peer keeps its current
         policy. If properties are given they replace all of the peer's current properties, so an
         empty object removes all of them, and if no body is given the peer keeps its current
-        properties.
+        properties. A request with a body must have the Content-Type `application/json`.
       operationId: updatePeer
       parameters:
         - in: query
@@ -625,6 +640,8 @@ paths:
           description: The identified peer or the named policy was unknown, or the peer was removed
         '409':
           $ref: '#/components/responses/EntityConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           description: There was some internal failure to update the peer
         '503':
@@ -928,6 +945,12 @@ paths:
         values already in context have that datatype. The exception is a property whose current
         datatype isn't a standard XACML datatype (which a schema provisioned by an earlier version
         may have), which can be changed to any datatype.
+
+
+        A schema must have an `elements` list (which may be empty), every element and enumeration
+        must have a name, no two enumerations can have the same name, and a schema with any field
+        that isn't defined for a schema (or for an element, property, enumeration or value) is
+        rejected.
       operationId: upsertSchema
       requestBody:
         description: >
@@ -942,8 +965,10 @@ paths:
           description: OK
         '400':
           description: >
-            The schema was invalid (including an unsupported datatype, an enumeration value that
-            isn't valid for its datatype, or a property name with more than one datatype)
+            The schema was invalid (including an unknown field, a missing `elements` list, an
+            element or enumeration without a name, a duplicate enumeration, an unsupported
+            datatype, an enumeration value that isn't valid for its datatype, or a property name
+            with more than one datatype)
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '409':
@@ -1187,9 +1212,9 @@ paths:
                       pediatrics:
                         - true
         '400':
-          description: No group was supplied
+          description: No group was supplied, or its name was empty
         '404':
-          description: The requested group was unknown
+          description: The requested group was unknown (a name that's a Subject's isn't a Group's)
         '500':
           description: An internal error occurred attempting to retrieve or return the group's context
 
@@ -1199,7 +1224,10 @@ paths:
       summary: Provisions a new group, or updates an existing group
       description: >
         Each property of the group and its members may be either a single value or an array
-        of values.
+        of values. Every member must have a name that isn't empty, and a request with any field
+        other than those of a Group (or of a Member, for each member) is rejected. The body is
+        read as JSON, so the Content-Type may be omitted, but if it's given it must be
+        `application/json`.
       operationId: createOrUpdateGroup
       requestBody:
         description: Group definition to create or update
@@ -1223,8 +1251,13 @@ paths:
           description: OK
         '400':
           description: >
-            The group was missing or the input was invalid, including context that doesn't match
-            the schema (such as a property value that isn't valid for the property's datatype)
+            The group was missing or empty, or the input was invalid, including an unknown field,
+            a member without a name, and context that doesn't match the schema (such as a property
+            value that isn't valid for the property's datatype)
+        '409':
+          description: The name is a Subject's, so it can't be a Group's
+        '415':
+          description: The request's Content-Type wasn't JSON (a request without a Content-Type is read as JSON)
         '500':
           description: There was an internal error creating or updating the group
 
@@ -1284,7 +1317,10 @@ paths:
       summary: Creates or updates a member of the given group
       description: >
         The group must already exist. Each property may be either a single value or an array of
-        values. The response is the member as it was written.
+        values. The member must have a name that isn't empty, and a request with any field other
+        than those of a Member is rejected. The body is read as JSON, so the Content-Type may be
+        omitted, but if it's given it must be `application/json`. The response is the member as
+        it was written.
       operationId: createOrUpdateMember
       requestBody:
         description: Member content
@@ -1312,10 +1348,13 @@ paths:
                     - true
         '400':
           description: >
-            The group was missing or the input was invalid, including context that doesn't match
-            the schema (such as a property value that isn't valid for the property's datatype)
+            The group was missing or empty, or the input was invalid, including an unknown field,
+            a member without a name, and context that doesn't match the schema (such as a property
+            value that isn't valid for the property's datatype)
         '404':
           description: The named group was unknown
+        '415':
+          description: The request's Content-Type wasn't JSON (a request without a Content-Type is read as JSON)
         '500':
           description: There was an internal error creating or updating the member
 
@@ -1376,9 +1415,9 @@ paths:
                     relationshipType: Parent
                     properties: {}
         '400':
-          description: No subject was supplied
+          description: No subject was supplied, or its identifier was empty
         '404':
-          description: The requested subject was unknown
+          description: The requested subject was unknown (a name that's a Group's isn't a Subject's)
         '500':
           description: An internal error occurred attempting to retrieve or return the subject's context
 
@@ -1388,7 +1427,9 @@ paths:
       summary: Provisions a new subject, or updates an existing subject
       description: >
         Each property of the subject and its relationships may be either a single value or an
-        array of values. A request with any field other than those of a Subject is rejected.
+        array of values. A request with any field other than those of a Subject is rejected. The
+        body is read as JSON, so the Content-Type may be omitted, but if it's given it must be
+        `application/json`.
       operationId: createOrUpdateSubject
       requestBody:
         description: Subject definition to create or update
@@ -1413,10 +1454,15 @@ paths:
           description: OK
         '400':
           description: >
-            The subject was missing or the input was invalid, including context that doesn't match
-            the schema (such as a property value that isn't valid for the property's datatype)
+            The subject was missing or empty, or the input was invalid, including context that
+            doesn't match the schema (such as a property value that isn't valid for the property's
+            datatype, or an array of arrays)
         '404':
           description: A policy named for a relationship was unknown
+        '409':
+          description: The identifier is a Group's, so it can't be a Subject's
+        '415':
+          description: The request's Content-Type wasn't JSON (a request without a Content-Type is read as JSON)
         '500':
           description: There was an internal error creating or updating the subject
 
@@ -1427,9 +1473,15 @@ paths:
         - subject
       summary: Creates or updates multiple subjects with one call
       description: >
-        Each subject is created or updated on its own, so a failure for one subject doesn't stop
-        the others. The response counts the subjects that succeeded, and gives the offset in the
-        request of each subject that failed.
+        Every subject is checked before any is written: each must have a `subjectId` that isn't
+        empty, name only known policies, and be valid as it would be if it were written on its
+        own (against the schema, and with an identifier that isn't a Group's). If any subject
+        isn't valid then none is written, and the response is that subject's error, which names
+        its offset in the request (for instance, `subject 2: ...`), with the status that the
+        error would have for one subject. Otherwise each subject is written, and the response
+        counts the subjects that were written and gives the offset of any that couldn't be. The
+        body is read as JSON, so the Content-Type may be omitted, but if it's given it must be
+        `application/json`.
       operationId: batchCreateSubjects
       requestBody:
         description: The subjects to create or update
@@ -1455,12 +1507,17 @@ paths:
               schema:
                 $ref: './subject_schema.yaml#/components/schemas/SubjectBatchResponse'
               example:
-                successCount: 2
-                errors:
-                  - offset: 1
-                    errorMsg: unknown policy for the relationship
+                successCount: 3
         '400':
-          description: The input was invalid
+          description: >
+            The input wasn't an array of subjects, or a subject wasn't valid, and no subject was
+            written
+        '404':
+          description: A policy named for a subject's relationship was unknown, and no subject was written
+        '409':
+          description: A subject's identifier is a Group's, and no subject was written
+        '415':
+          description: The request's Content-Type wasn't JSON (a request without a Content-Type is read as JSON)
         '500':
           description: There was an error marshaling the response
 
@@ -1479,10 +1536,12 @@ paths:
         - subject
       summary: Returns relationships of the given subject
       description: >
-        If both targetId and type are omitted, then all relationships of the subject are returned.
-        If exactly one value is provided for both parameters, then the exact matching relationship
-        is returned. To match more than one value, repeat a parameter (e.g., `type=friend&type=family`),
-        which returns all matching relationships. Only one of the parameters may be repeated.
+        Returns the relationships of the subject that match both parameters: a relationship
+        matches `targetId` if its target is one of the values given, and `type` if its type is one
+        of the values given, and a parameter that's omitted matches every relationship. So with
+        neither parameter all of the subject's relationships are returned, and with one value of
+        each the exact matching relationship is returned. To match more than one value, repeat a
+        parameter (e.g., `type=friend&type=family`). Only one of the parameters may be repeated.
       operationId: getRelationships
       parameters:
         - in: query
@@ -1528,9 +1587,9 @@ paths:
                       - allergies
                       - conditions
         '400':
-          description: The subject was missing or both the targetId and type parameters were repeated
+          description: The subject was missing or empty, or both the targetId and type parameters were repeated
         '404':
-          description: There were no matching relationships
+          description: The subject was unknown, or none of its relationships matched
         '500':
           description: There was an internal error retrieving the subject or its relationships, or generating the response
 
@@ -1538,6 +1597,10 @@ paths:
       tags:
         - subject
       summary: Creates or updates a relationship of the given subject
+      description: >
+        The subject must already exist. The `targetId` and `relationshipType` must not be empty.
+        The body is read as JSON, so the Content-Type may be omitted, but if it's given it must
+        be `application/json`.
       operationId: createOrUpdateRelationship
       requestBody:
         description: Relationship content
@@ -1558,10 +1621,13 @@ paths:
           description: OK
         '400':
           description: >
-            The subject was missing or the input was invalid, including context that doesn't match
-            the schema (such as a property value that isn't valid for the property's datatype)
+            The subject was missing or empty, or the input was invalid, including context that
+            doesn't match the schema (such as a property value that isn't valid for the property's
+            datatype)
         '404':
-          description: The policy named for the relationship was unknown
+          description: The subject was unknown, or the policy named for the relationship was unknown
+        '415':
+          description: The request's Content-Type wasn't JSON (a request without a Content-Type is read as JSON)
         '500':
           description: There was an internal error creating or updating the relationship
 
@@ -1570,8 +1636,9 @@ paths:
         - subject
       summary: Deprecates one or more relationships of the given subject
       description: >
-        Follows the same query parameter rules as GET, except that at least one targetId or
-        type must be provided.
+        Removes the subject's relationships that match the parameters, which are matched as they
+        are for GET, except that at least one targetId or type must be provided. If no
+        relationship matches then nothing changes.
       operationId: deprecateRelationship
       parameters:
         - in: query
@@ -1598,7 +1665,9 @@ paths:
         '200':
           description: OK
         '400':
-          description: The subject was missing, neither targetId nor type was provided, or both parameters were repeated
+          description: The subject was missing or empty, neither targetId nor type was provided, or both parameters were repeated
+        '404':
+          description: The subject was unknown
         '500':
           description: An internal error kept the relationship(s) from being deprecated
 

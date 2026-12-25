@@ -45,8 +45,10 @@ components:
       properties:
         targetId:
           type: string
+          minLength: 1
         relationshipType:
           type: string
+          minLength: 1
         definitionName:
           type: string
         policyName:
@@ -104,6 +106,7 @@ components:
       properties:
         subjectId:
           type: string
+          minLength: 1
         definitionName:
           type: string
         properties:
@@ -161,12 +164,14 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
         definitionName:
           type: string
         properties:
           $ref: '#/components/schemas/PropertyMap'
       required:
         - name
+      additionalProperties: false
 
     MemberList:
       type: array
@@ -207,6 +212,7 @@ components:
           $ref: '#/components/schemas/MemberList'
         properties:
           $ref: '#/components/schemas/PropertyMap'
+      additionalProperties: false
 
     GroupDetails:
       type: object
