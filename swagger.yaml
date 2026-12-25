@@ -1796,15 +1796,16 @@ paths:
       description: >
         Evaluates each record in the body as if it were being written, using the domain's policy
         and model, and returns the decision for each record in the same order as the records in
-        the body. If a record exists it's evaluated as an update, and otherwise as a create, so
-        this answers the question "what happens if I introduce this record?" Evaluation is
-        logged as usual, but no record context is kept, so this may be used to ask hypothetical
-        questions, to check what redaction would leave of a record, or to check whether actions
-        are in-policy.
+        the body. Evaluation is anonymous, so each record is evaluated as a create of a new
+        anonymous record, even if a record with the same locator exists; this answers the
+        question "what happens if I introduce this record?" Evaluation is logged as usual, but
+        no record context is kept, so this may be used to ask hypothetical questions, to check
+        what redaction would leave of a record, or to check whether actions are in-policy.
 
 
-        The body may be in any format supported by exports: JSON (including JSON lines), CSV,
-        XML, or FHIR (JSON or XML), as given by the `Content-Type` header.
+        The body may be in any format supported by exports: JSON (a single object, or JSON
+        lines), CSV, XML, Parquet, or FHIR (JSON or XML), as given by the `Content-Type`
+        header. Parquet doesn't support redaction.
 
 
         Assertions for the evaluation, such as the subject or purpose, are given as headers named
@@ -1835,7 +1836,7 @@ paths:
           required: false
           description: >
             If true, records are evaluated for redaction, and each result includes the categories
-            of the record's fields
+            that redaction would leave in the record
         - in: header
           name: X-TQD-Assertion-Subject
           schema:
@@ -1861,6 +1862,10 @@ paths:
           application/xml:
             schema:
               type: string
+          application/vnd.apache.parquet:
+            schema:
+              type: string
+              format: binary
           application/fhir+json:
             schema:
               type: object

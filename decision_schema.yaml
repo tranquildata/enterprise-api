@@ -57,8 +57,9 @@ components:
           items:
             type: string
           description: >
-            Present only when redaction was requested, the keys of the categories in the domain's
-            model that the record's fields map to
+            Present only when redaction was requested: the keys, sorted, of the categories that
+            redaction would leave in the record, which are those of the record's fields that
+            policy allows; empty if the record would be filtered out or have every field redacted
       required:
         - result
 
