@@ -1128,11 +1128,16 @@ paths:
                 type: postgres
                 port: 5432
         '400':
-          description: The domain name or peer identifier was missing or invalid, or the Datastore Configuration was invalid
+          description: >
+            The domain name or peer identifier was missing or invalid, the Datastore Configuration
+            was invalid, or the service refused the credentials the export connects with (its
+            authentication's connectAs)
         '404':
           description: The identified peer or named domain is unknown
         '500':
-          description: There was a failure to export the specified datastore
+          description: >
+            There was a failure to export the specified datastore, such as a service that couldn't
+            be reached
 
     delete:
       tags:
