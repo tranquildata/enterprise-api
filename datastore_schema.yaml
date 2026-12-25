@@ -4,28 +4,115 @@ components:
 
     DatastoreExportConfiguration:
       type: object
+      description: >
+        An export's configuration: its type, the type's own fields, and (optionally) its
+        authentication. The fields that authentication replaced (a top-level user, password, id,
+        key or certificate, and a user or password directly in authentication) are refused.
+      properties:
+        type:
+          type: string
+        authentication:
+          $ref: '#/components/schemas/ExportAuthentication'
+      required:
+        - type
       additionalProperties: true
+
+    ExportAuthentication:
+      type: object
+      description: >
+        How the export connects to its backing service (backend), and how clients connect to the
+        export (frontend). Without it, there is no TLS, and clients' credentials pass through to
+        the backing service.
+      properties:
+        backend:
+          $ref: '#/components/schemas/ExportBackend'
+        frontend:
+          $ref: '#/components/schemas/ExportFrontend'
+      additionalProperties: false
+
+    ExportBackend:
+      type: object
+      description: >
+        Not accepted by a records export, nor by a pipeline export without an endpoint.
+      properties:
+        enableTLS:
+          type: boolean
+          default: false
+        certificate:
+          type: string
+          description: >
+            The PEM-encoded certificate the service's certificate must be signed by; otherwise the
+            standard certificate authorities are used. Implies enableTLS.
+        connectAs:
+          $ref: '#/components/schemas/ExportCredentials'
+      additionalProperties: false
+
+    ExportCredentials:
+      type: object
+      description: >
+        The credentials the export connects to its service with, for every client; without them,
+        clients' credentials pass through. Each export type takes the fields it uses.
+      properties:
+        user:
+          type: string
+        password:
+          type: string
+        id:
+          type: string
+        key:
+          type: string
+      additionalProperties: false
+
+    ExportFrontend:
+      type: object
+      properties:
+        enableTLS:
+          type: boolean
+          default: false
+          description: >
+            Serve clients with TLS, with the identity given, or the API endpoint's keypair.
+        identity:
+          $ref: '#/components/schemas/ExportIdentity'
+      additionalProperties: false
+
+    ExportIdentity:
+      type: object
+      description: The keypair the export serves its clients with. Implies enableTLS.
+      properties:
+        privateKey:
+          type: string
+          description: The PEM-encoded private key (PKCS #1 for RSA, or PKCS #8)
+        certificate:
+          type: string
+          description: The PEM-encoded certificate for the private key
+      required:
+        - privateKey
+        - certificate
+      additionalProperties: false
 
     DatastoreExportDetails:
       type: object
       properties:
         exportName:
           type: string
-        datastoreType:
+        type:
           type: string
-        datastorePort:
+        port:
           type: integer
-        datastoreCertificate:
+        certificate:
           type: string
           description: >
-            The PEM-encoded Public Key Certificate of the export, present only if the export has
-            its own identity
-        datastoreConfiguration:
+            The PEM-encoded Public Key Certificate the export serves its clients with, present only
+            if the export has frontend TLS
+        configuration:
           $ref: '#/components/schemas/DatastoreExportConfiguration'
+          description: >
+            The export's configuration, with each password, key and privateKey in its
+            authentication replaced by "[redacted]"
       required:
         - exportName
-        - datastoreType
-        - datastorePort
+        - type
+        - port
 
     DatastoreExportList:
       type: array

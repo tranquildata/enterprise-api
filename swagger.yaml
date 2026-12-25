@@ -1050,23 +1050,33 @@ paths:
                   peerId: 1
                   export:
                     exportName: 60960483-2F97-4F6E-A570-EFE0E373FA67
-                    datastoreType: postgres
-                    datastorePort: 5432
-                    datastoreConfiguration:
+                    type: postgres
+                    port: 5432
+                    configuration:
+                      type: postgres
                       endpoint: "example.com:6789"
+                      authentication:
+                        backend:
+                          connectAs:
+                            user: reporter
+                            password: "[redacted]"
                 - domainName: reporting
                   peerId: 2
                   export:
                     exportName: 19063B4E-C12B-4E5E-8181-B99C841DD594
-                    datastoreType: s3
-                    datastorePort: 8080
-                    datastoreCertificate: |
+                    type: s3
+                    port: 8080
+                    certificate: |
                       -----BEGIN CERTIFICATE-----
                       MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
                       ...
                       -----END CERTIFICATE-----
-                    datastoreConfiguration:
-                      endpoint: "example.com:8080"
+                    configuration:
+                      type: s3
+                      endpoint: "https://example.com:8080"
+                      authentication:
+                        frontend:
+                          enableTLS: true
         '400':
           description: The peer identifier or includeConfiguration parameter was mis-formatted
         '404':
@@ -1098,8 +1108,14 @@ paths:
             schema:
               $ref: './datastore_schema.yaml#/components/schemas/DatastoreExportConfiguration'
             example:
-              datastoreType: postgres
+              type: postgres
               endpoint: "example.com:6789"
+              authentication:
+                backend:
+                  enableTLS: true
+                  connectAs:
+                    user: reporter
+                    password: secret
       responses:
         '200':
           description: OK
@@ -1109,8 +1125,8 @@ paths:
                 $ref: './datastore_schema.yaml#/components/schemas/DatastoreExportDetails'
               example:
                 exportName: 60960483-2F97-4F6E-A570-EFE0E373FA67
-                datastoreType: postgres
-                datastorePort: 5432
+                type: postgres
+                port: 5432
         '400':
           description: The domain name or peer identifier was missing or invalid, or the Datastore Configuration was invalid
         '404':
