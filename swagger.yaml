@@ -481,7 +481,8 @@ paths:
         If an identifier is provided, then only details of that peer are returned. Either the
         checkpoint or the entity version (but not both) may be provided to retrieve the peer at a
         specific revision. The policy and properties of each peer are returned only if details are
-        requested. Certificates are returned PEM-encoded.
+        requested. Certificates are returned PEM-encoded, and a peer's name is returned if its
+        certificate has one.
       operationId: getPeers
       parameters:
         - in: query
@@ -524,6 +525,7 @@ paths:
                     MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
                     ...
                     -----END CERTIFICATE-----
+                  name: tranquil://peer/0b6f1c4e-8d2a-4f3b-9e57-6a1d2c3b4e5f
                   entityVersion: 2
                   policyName: AllPolicy
                   properties:
@@ -540,7 +542,10 @@ paths:
       summary: Provisions a new peer with the given Public Key Certificate
       description: >
         Each peer must have its own key pair. A certificate is refused if its public key is
-        already used by any peer, including a peer that has been removed. The response
+        already used by any peer, including a peer that has been removed. A peer's generated
+        certificate also has a peer name, and a certificate is refused if its name is already
+        used by a provisioned peer. A certificate without a name, such as an older peer's, is
+        accepted as before. The response
         identifies the new peer, and the peer that handled the request, which the new peer
         may use to enter the service. The Content-Type must be `text/plain` or
         `application/x-pem-file` (`application/plain` is also accepted, for older clients).
@@ -581,8 +586,9 @@ paths:
           description: The certificate could not be read, was missing, was not PEM-encoded, or was not a valid x.509 certificate
         '409':
           description: >
-            The certificate's public key is already used by an existing or removed peer, or the
-            change conflicted with the current entity state, so it had no effect
+            The certificate's public key is already used by an existing or removed peer, its peer
+            name is already used by a provisioned peer, or the change conflicted with the current
+            entity state, so it had no effect
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
