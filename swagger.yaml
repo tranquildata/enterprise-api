@@ -687,6 +687,173 @@ paths:
         '504':
           $ref: '#/components/responses/OutcomeUnknown'
 
+  /context/entity/peers/certificate:
+
+    post:
+      tags:
+        - entity
+      summary: Gives the peer that handles the request a new Public Key Certificate
+      description: >
+        With no body, the peer generates a new key pair, of the type it is configured to generate,
+        and a certificate for it with the peer's name. Otherwise the body is a PEM-encoded certificate
+        for a private key that has already been put in the peer's identity directory as
+        `key.next.pem`, an RSA or ML-DSA key, and the Content-Type must be `text/plain` or
+        `application/x-pem-file`. A certificate must not use any peer's public key, current or
+        past, must be valid now, and must have a peer name: the peer's own name if it has one,
+        or else a name no other peer uses. If certificate authorities have been set (see
+        `/context/entity/peers/authorities`), the certificate must be issued by one of them.
+
+
+        Once the service accepts the new certificate the peer uses it, and the service still
+        trusts the peer's previous certificate until the peer's next new certificate, so that
+        peers connected with the previous one go on working. With `retirePrevious`, the previous
+        certificate is no longer trusted at once. This needs every peer to be upgraded to a
+        version that supports changing peer certificates. The response is the peer's details.
+      operationId: renewPeerCertificate
+      parameters:
+        - in: query
+          name: retirePrevious
+          schema:
+            type: boolean
+            default: false
+          required: false
+          description: If true, the peer's previous certificate is no longer trusted
+      requestBody:
+        description: A PEM-encoded x.509 Public Key Certificate, for a key already in place
+        required: false
+        content:
+          text/plain:
+            schema:
+              type: string
+          application/x-pem-file:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: './entity_schema.yaml#/components/schemas/PeerDetails'
+              example:
+                identifier: 2
+                certificate: |
+                  -----BEGIN CERTIFICATE-----
+                  MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
+                  ...
+                  -----END CERTIFICATE-----
+                name: tranquil://peer/0b6f1c4e-8d2a-4f3b-9e57-6a1d2c3b4e5f
+                previousCertificate: |
+                  -----BEGIN CERTIFICATE-----
+                  MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI1MDEwMTAwMDAwMFoX
+                  ...
+                  -----END CERTIFICATE-----
+                entityVersion: 3
+        '400':
+          description: >
+            retirePrevious was not a boolean, the body was not one PEM-encoded x.509 certificate,
+            there was no `key.next.pem` or it was not the certificate's private key, or not every
+            peer was upgraded to a version that supports changing peer certificates
+        '409':
+          description: >
+            The certificate's public key was already used by a peer, it was not valid now, it had
+            no peer name or another peer's, it was not issued by one of the certificate
+            authorities, or the change conflicted with the current entity state, so it had no
+            effect
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          description: There was some internal failure to renew the certificate
+        '503':
+          $ref: '#/components/responses/ConsensusUnavailable'
+        '504':
+          $ref: '#/components/responses/OutcomeUnknown'
+
+  /context/entity/peers/authorities:
+
+    get:
+      tags:
+        - entity
+      summary: Returns the certificate authorities that must issue peer certificates
+      description: >
+        Returns the PEM-encoded certificate of each authority, which is an empty list if none
+        have been set, when a peer's certificate may be self-signed, as peers generate them.
+      operationId: getPeerAuthorities
+      parameters:
+        - in: query
+          name: checkpoint
+          schema:
+            type: integer
+          required: false
+          description: Checkpoint to use in resolving the authorities (by default the latest is used)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: './entity_schema.yaml#/components/schemas/PeerAuthorities'
+              example:
+                certificates:
+                  - |
+                    -----BEGIN CERTIFICATE-----
+                    MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
+                    ...
+                    -----END CERTIFICATE-----
+                checkpoint: 42
+                entityVersion: 1
+        '400':
+          description: The checkpoint was not a number
+
+    put:
+      tags:
+        - entity
+      summary: Replaces the certificate authorities that must issue peer certificates
+      description: >
+        The body is the PEM-encoded certificate of each authority, and nothing else, with the
+        Content-Type `text/plain` or `application/x-pem-file`; an empty body removes them all.
+        Once there are authorities, a new peer's certificate, and a peer's new certificate, must be
+        issued by one of them. The certificates peers already have are not affected, except that
+        a peer certificate that was issued by an authority, rather than self-signed, must still
+        be issued by one of the new authorities. This needs every peer to be upgraded to a
+        version that supports changing peer certificates. The response is the authorities as
+        they now are.
+      operationId: updatePeerAuthorities
+      requestBody:
+        description: PEM-encoded x.509 certificates of certificate authorities
+        required: false
+        content:
+          text/plain:
+            schema:
+              type: string
+          application/x-pem-file:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: './entity_schema.yaml#/components/schemas/PeerAuthorities'
+        '400':
+          description: >
+            The body was not only PEM-encoded x.509 certificates, or not every peer was upgraded
+            to a version that supports changing peer certificates
+        '409':
+          description: >
+            A certificate was not a certificate authority's, a peer's certificate was issued by
+            an authority that is no longer one of them, or the change conflicted with the current
+            entity state, so it had no effect
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          description: There was some internal failure to update the authorities
+        '503':
+          $ref: '#/components/responses/ConsensusUnavailable'
+        '504':
+          $ref: '#/components/responses/OutcomeUnknown'
+
   /context/entity/policies:
 
     get:
