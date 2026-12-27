@@ -30,6 +30,13 @@ info:
     as its media type alone, in lower case. A request whose content type is missing, malformed,
     or unsupported is rejected with a `415` response, while a request whose content is invalid
     for its content type is rejected with a `400` response.
+
+
+    An error response has a `text/plain` body that says what went wrong: for a `4xx` response,
+    what was wrong with the request, and for a `502`, `503` or `504` response, why the request
+    couldn't be met and whether to try again (a `503` may also have a `Retry-After` header). A
+    `500` response is an internal error, and its body is only `Internal Server Error`; the
+    engine logs the error in full.
   version: 1.1.0
   license:
     name: "Apache 2.0"
