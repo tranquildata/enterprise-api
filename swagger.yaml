@@ -545,7 +545,9 @@ paths:
         already used by any peer, including a peer that has been removed. A peer's generated
         certificate also has a peer name, and a certificate is refused if its name is already
         used by a provisioned peer. A certificate without a name, such as an older peer's, is
-        accepted as before. The response
+        accepted as before. The certificate's key must be one that peers can sign with: RSA of at
+        least 2048 bits, ML-DSA, or ECDSA on the P-256, P-384 or P-521 curve. An ECDSA key needs
+        every peer to be upgraded to a version that supports it. The response
         identifies the new peer, and the peer that handled the request, which the new peer
         may use to enter the service. The Content-Type must be `text/plain` or
         `application/x-pem-file` (`application/plain` is also accepted, for older clients).
@@ -583,7 +585,10 @@ paths:
                   ...
                   -----END CERTIFICATE-----
         '400':
-          description: The certificate could not be read, was missing, was not PEM-encoded, or was not a valid x.509 certificate
+          description: >
+            The certificate could not be read, was missing, was not PEM-encoded, or was not a valid
+            x.509 certificate, its key was not one that peers can sign with, or it was an ECDSA
+            key before every peer was upgraded to a version that supports it
         '409':
           description: >
             The certificate's public key is already used by an existing or removed peer, its peer
@@ -694,11 +699,13 @@ paths:
         - entity
       summary: Gives the peer that handles the request a new Public Key Certificate
       description: >
-        With no body, the peer generates a new key pair, of the type it is configured to generate,
-        and a certificate for it with the peer's name. Otherwise the body is a PEM-encoded certificate
-        for a private key that has already been put in the peer's identity directory as
-        `key.next.pem`, an RSA or ML-DSA key, and the Content-Type must be `text/plain` or
-        `application/x-pem-file`. A certificate must not use any peer's public key, current or
+        With no body, the peer generates a new key pair, of the type that `keyType` names or else
+        of its current key's type, and a certificate for it with the peer's name. Otherwise the body
+        is a PEM-encoded certificate for a private key that has already been put in the peer's
+        identity directory as `key.next.pem`, and the Content-Type must be `text/plain` or
+        `application/x-pem-file`. That key must be one that peers can sign with: RSA of at least
+        2048 bits, ML-DSA, or ECDSA on the P-256, P-384 or P-521 curve, in PKCS #8 form (or PKCS #1
+        for RSA, or SEC 1 for ECDSA). A certificate must not use any peer's public key, current or
         past, must be valid now, and must have a peer name: the peer's own name if it has one,
         or else a name no other peer uses. If certificate authorities have been set (see
         `/context/entity/peers/authorities`), the certificate must be issued by one of them.
@@ -718,6 +725,16 @@ paths:
             default: false
           required: false
           description: If true, the peer's previous certificate is no longer trusted
+        - in: query
+          name: keyType
+          schema:
+            type: string
+            enum: [RSA2048, MLDSA65, ECDSAP256, ECDSAP384]
+          required: false
+          description: >
+            The type of key to generate, in any case (by default, the current key's type). It
+            must be given if the current key is of a type that a peer can't generate, such as a
+            provided RSA-4096 key, and it can't be given with a certificate
       requestBody:
         description: A PEM-encoded x.509 Public Key Certificate, for a key already in place
         required: false
@@ -751,9 +768,12 @@ paths:
                 entityVersion: 3
         '400':
           description: >
-            retirePrevious was not a boolean, the body was not one PEM-encoded x.509 certificate,
-            there was no `key.next.pem` or it was not the certificate's private key, or not every
-            peer was upgraded to a version that supports changing peer certificates
+            retirePrevious was not a boolean, keyType was not a type a peer can generate, or was
+            given with a certificate, or wasn't given for a current key of a type a peer can't
+            generate, the body was not one PEM-encoded x.509 certificate, there was no
+            `key.next.pem`, it was not the certificate's private key, or it was not a key that
+            peers can sign with, or not every peer was upgraded to a version that supports
+            changing peer certificates
         '409':
           description: >
             The certificate's public key was already used by a peer, it was not valid now, it had
