@@ -558,7 +558,30 @@ paths:
         identifies the new peer, and the peer that handled the request, which the new peer
         may use to enter the service. The Content-Type must be `text/plain` or
         `application/x-pem-file` (`application/plain` is also accepted, for older clients).
+
+
+        A request with the `Tranquil-Invitation` header is authorized by the invitation it was
+        made with (see `/context/entity/peers/invitation`) in place of this API's authorization,
+        and the answer has the `Tranquil-Invitation-Mac` header, which shows the new peer that it's
+        from the peer that gave out the invitation. The invitation is used up by the request, even
+        if the peer can't be added. A request without the header is authorized as the `entity`
+        component's calls are, as the simple way to provision a peer without credentials where this
+        API is open to it. How a peer takes these requests is its `peerInvitationMode`:
+        `open` (the default) takes requests with an invitation, and those without one that this
+        API authorizes; `protected` takes only requests with an invitation; and `off` refuses
+        them all.
       operationId: addPeer
+      parameters:
+        - in: header
+          name: Tranquil-Invitation
+          schema:
+            type: string
+          required: false
+          description: >
+            The invitation's identifier, a nonce of 16 random bytes, and the HMAC-SHA256 with the
+            invitation's secret of the label `tranquil peer invitation request v1`, the
+            identifier, the nonce and the body, each field preceded by its length as 4 big-endian
+            bytes; all three are unpadded base64url, separated by dots
       requestBody:
         description: A PEM-encoded x.509 Public Key Certificate
         required: true
@@ -591,11 +614,27 @@ paths:
                   MIIBeTCCAR+gAwIBAgIBATAKBggqhkjOPQQDAjAAMB4XDTI2MDEwMTAwMDAwMFoX
                   ...
                   -----END CERTIFICATE-----
+          headers:
+            Tranquil-Invitation-Mac:
+              description: >
+                For a request with an invitation, the HMAC-SHA256 with the invitation's secret of
+                the label `tranquil peer invitation response v1`, the invitation's identifier, the
+                request's nonce, the request's body, and the response's body, each field preceded
+                by its length as 4 big-endian bytes, as unpadded base64url
+              schema:
+                type: string
         '400':
           description: >
             The certificate could not be read, was missing, was not PEM-encoded, or was not a valid
             x.509 certificate, its key was not one that peers can sign with, or it was an ECDSA
             key before every peer was upgraded to a version that supports it
+        '401':
+          description: >
+            The request had an invitation that was malformed, unknown, used, or expired, or that it
+            wasn't made with, or the peer's `peerInvitationMode` is `protected` and the request had
+            no invitation. The `WWW-Authenticate` header is `Tranquil-Invitation`.
+        '403':
+          description: The peer's `peerInvitationMode` is `off`, so it provisions no peers through it
         '409':
           description: >
             The certificate's public key is already used by an existing or removed peer, its peer
@@ -674,6 +713,9 @@ paths:
       description: >
         A removed peer's identifier is never re-used, and the public key in its certificate may
         not be used by any new peer.
+
+        Authorized as the `peers` auth component, which has the `entity` component's settings
+        unless the auth configuration names `peers`.
       operationId: removePeer
       parameters:
         - in: query
@@ -699,6 +741,42 @@ paths:
         '504':
           $ref: '#/components/responses/OutcomeUnknown'
 
+  /context/entity/peers/invitation:
+
+    post:
+      tags:
+        - entity
+      summary: Gives out an invitation to provision a new peer through this peer
+      description: >
+        An invitation is a one-time secret, which a new peer is given as its `peerInvitation`
+        property to provision itself with, through the peer that gave it out (see `POST
+        /context/entity/peers`). It can be used once, until it expires after the peer's
+        `peerInvitationTTL` (by default ten minutes). A peer keeps its invitations only in
+        memory, so they can't be used once it restarts, and holds at most 1000 unused ones. The
+        answer is never cached (`Cache-Control: no-store`). A peer whose `peerInvitationMode` is
+        `off` gives out none.
+
+        Authorized as the `peers` auth component, which has the `entity` component's settings
+        unless the auth configuration names `peers`.
+      operationId: givePeerInvitation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: './entity_schema.yaml#/components/schemas/PeerInvitation'
+              example:
+                invitation: S2xzZ1hY5Ehx1dSo.2kTq4VnB0c3Jlc2VydmVkLW5vdC1hLXJlYWwtc2VjcmV0
+                expires: '2026-12-28T15:10:00Z'
+                entryIdentifier: 1
+        '404':
+          description: The peer's `peerInvitationMode` is `off`, so it gives out no invitations
+        '429':
+          description: The peer holds as many unused invitations as it may; try again once some have been used or have expired
+        '500':
+          description: There was some internal failure to make the invitation
+
   /context/entity/peers/certificate:
 
     post:
@@ -723,6 +801,9 @@ paths:
         peers connected with the previous one go on working. With `retirePrevious`, the previous
         certificate is no longer trusted at once. This needs every peer to be upgraded to a
         version that supports changing peer certificates. The response is the peer's details.
+
+        Authorized as the `peers` auth component, which has the `entity` component's settings
+        unless the auth configuration names `peers`.
       operationId: renewPeerCertificate
       parameters:
         - in: query
@@ -742,6 +823,15 @@ paths:
             The type of key to generate, in any case (by default, the current key's type). It
             must be given if the current key is of a type that a peer can't generate, such as a
             provided RSA-4096 key, and it can't be given with a certificate
+        - in: query
+          name: ttl
+          schema:
+            type: string
+          required: false
+          example: 720h
+          description: >
+            How long the generated certificate is valid for, as a duration of at least an hour,
+            such as `720h` (by default, two years). It can't be given with a certificate
       requestBody:
         description: A PEM-encoded x.509 Public Key Certificate, for a key already in place
         required: false
@@ -776,7 +866,8 @@ paths:
         '400':
           description: >
             retirePrevious was not a boolean, keyType was not a type a peer can generate, or was
-            given with a certificate, or wasn't given for a current key of a type a peer can't
+            given with a certificate, ttl was not a duration of at least an hour, or was given with
+            a certificate, or wasn't given for a current key of a type a peer can't
             generate, the body was not one PEM-encoded x.509 certificate, there was no
             `key.next.pem`, it was not the certificate's private key, or it was not a key that
             peers can sign with, or not every peer was upgraded to a version that supports
@@ -845,6 +936,9 @@ paths:
         be issued by one of the new authorities. This needs every peer to be upgraded to a
         version that supports changing peer certificates. The response is the authorities as
         they now are.
+
+        Authorized as the `peers` auth component, which has the `entity` component's settings
+        unless the auth configuration names `peers`.
       operationId: updatePeerAuthorities
       requestBody:
         description: PEM-encoded x.509 certificates of certificate authorities
