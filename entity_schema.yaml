@@ -150,6 +150,25 @@ components:
       required:
         - certificates
 
+    PeerInvitation:
+      type: object
+      description: An invitation to provision a new peer through the peer that gave it out
+      required: [invitation, expires, entryIdentifier]
+      properties:
+        invitation:
+          type: string
+          description: >
+            The invitation, a secret: its identifier and its secret (12 and 32 random bytes),
+            each unpadded base64url, separated by a dot
+        expires:
+          type: string
+          format: date-time
+          description: When the invitation expires, if it hasn't been used
+        entryIdentifier:
+          type: integer
+          format: int64
+          description: The peer that gave out the invitation, the only peer it can be used through
+
     AddedPeer:
       type: object
       description: >
